@@ -1,0 +1,55 @@
+﻿{
+  "name": "tier-list-maker",
+  "productName": "Tier List Maker",
+  "version": "1.0.0",
+  "description": "Tier list maker with custom tier textures and fonts.",
+  "author": "Contraption8or",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "node build/make-icon.js",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "build": {
+    "appId": "com.contraption8or.tierlistmaker",
+    "productName": "Tier List Maker",
+    "files": [
+      "main.js",
+      "app/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "artifactName": "Tier-List-Maker-Setup-${version}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Tier List Maker"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Contraption8or",
+        "repo": "tier-list-maker"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}
