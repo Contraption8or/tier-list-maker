@@ -9,6 +9,7 @@
 :root{
   --label-w:110px; --row-h:110px; --item:90px; --tex:96px;
   --tier-font:'Inter'; --tier-weight:700; --tier-size:56px; --outline:5px; --text-color:#fff;
+  --outline-color:#000; --cap-stroke:2px; --title-stroke:5px; --shadow:3px 4px 0 #000; --shadow-sm:2px 2px 0 #000;
   --ui:'Consolas','Courier New',monospace;
   --panel:#1b1b1b; --panel-2:#242424; --line:#000; --hi:#3a3a3a; --lo:#101010; --muted:#8a8a8a;
 }
@@ -29,7 +30,7 @@ header{
 }
 header h1{
   margin:0 auto 0 0;padding:12px 20px;font-family:var(--tier-font);font-size:22px;font-weight:var(--tier-weight);
-  letter-spacing:.02em;color:#fff;-webkit-text-stroke:5px #000;paint-order:stroke fill;text-shadow:2px 3px 0 #000;
+  letter-spacing:.02em;color:#fff;-webkit-text-stroke:var(--title-stroke) var(--outline-color);paint-order:stroke fill;text-shadow:var(--shadow-sm);
 }
 header button{border-width:0 0 0 2px;border-color:var(--line);box-shadow:inset 2px 0 0 var(--hi);padding:0 18px;min-height:48px}
 header button:active{box-shadow:inset 2px 2px 0 var(--lo)}
@@ -57,14 +58,13 @@ button.danger:hover{background:#5a2222;color:#fff}
   width:var(--label-w);flex:none;display:flex;align-items:center;justify-content:center;
   cursor:pointer;background-size:var(--tex);overflow:hidden;position:relative;
   font-family:var(--tier-font);font-weight:var(--tier-weight);font-size:var(--tier-size);color:var(--text-color);
-  -webkit-text-stroke:var(--outline) #000;paint-order:stroke fill;
+  -webkit-text-stroke:var(--outline) var(--outline-color);paint-order:stroke fill;
   line-height:1;text-align:center;padding:4px;
 }
 .label::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 0 #fff}
 .label:hover::after{box-shadow:inset 0 0 0 3px #fff}
 .label.cover{background-size:cover;background-position:center}
-.label.shadow span{text-shadow:3px 4px 0 #000}
-.label span{display:inline-block;white-space:nowrap;transform-origin:center}
+.label span,.preview-label span{display:inline-block;white-space:nowrap;transform-origin:center;text-shadow:var(--shadow)}
 .dropzone{
   flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;padding:6px;
   background-color:#595959;background-size:var(--tex);min-height:var(--row-h);
@@ -83,7 +83,8 @@ button.danger:hover{background:#5a2222;color:#fff}
 .item img{flex:1;min-height:0;width:100%;object-fit:contain;padding:6px;pointer-events:none}
 .item .cap{
   font-family:var(--tier-font);font-weight:var(--tier-weight);font-size:calc(var(--item) * .12);color:#fff;
-  -webkit-text-stroke:2px #000;paint-order:stroke fill;text-align:center;line-height:1.05;
+  -webkit-text-stroke:var(--cap-stroke) var(--outline-color);paint-order:stroke fill;text-shadow:var(--shadow-sm);
+  text-align:center;line-height:1.05;
   padding:0 3px 5px;max-width:100%;overflow:hidden;text-transform:uppercase;
 }
 .item .cap:empty{display:none}
@@ -143,9 +144,28 @@ input[type=color]{width:40px;height:30px;border:2px solid var(--line);background
 .muted{color:var(--muted);font-size:11px}
 .preview-label{
   height:72px;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);
-  font-family:var(--tier-font);font-weight:var(--tier-weight);font-size:44px;color:var(--text-color);-webkit-text-stroke:var(--outline) #000;
-  paint-order:stroke fill;background-size:var(--tex)
+  font-family:var(--tier-font);font-weight:var(--tier-weight);font-size:44px;color:var(--text-color);
+  -webkit-text-stroke:var(--outline) var(--outline-color);paint-order:stroke fill;background-size:var(--tex);overflow:hidden
 }
+.sub{display:flex;flex-direction:column;gap:10px;padding-left:12px;border-left:2px solid #2c2c2c}
+.sub[hidden]{display:none}
+
+/* ---- texture creator ---- */
+#texDlg{width:min(860px,96vw)}
+.studio{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+.canvas-wrap{border:2px solid var(--line);background:#0f0f0f;line-height:0;position:relative}
+#texCanvas{width:384px;height:384px;image-rendering:pixelated;cursor:crosshair;touch-action:none;display:block}
+#texGrid{position:absolute;inset:0;pointer-events:none}
+.studio-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.seg{display:flex;flex-wrap:wrap}
+.seg button{box-shadow:none;border-left-width:0}
+.seg button:first-child{border-left-width:2px}
+.seg button.on{background:#e6e6e6;color:#111}
+.palette{display:flex;flex-wrap:wrap;gap:4px}
+.palette button{width:22px;height:22px;padding:0;box-shadow:none;border:2px solid var(--line)}
+.palette button.on{outline:2px solid #fff;outline-offset:-2px}
+#texTile{height:140px;border:2px solid var(--line);background-size:64px;image-rendering:pixelated}
+@media (max-width:760px){.studio{grid-template-columns:1fr}#texCanvas{width:100%;height:auto;aspect-ratio:1}}
 </style>
 </head>
 <body class="pixelated">
@@ -181,12 +201,14 @@ input[type=color]{width:40px;height:30px;border:2px solid var(--line);background
   <div class="dlg-body">
     <div class="preview-label tex" id="tPreview"><span>S</span></div>
     <div class="f"><label>Label</label><input type="text" id="tLabel" maxlength="40"></div>
-    <div class="f"><label>Color</label><input type="color" id="tColor"><span class="muted">Used as the base / fallback under a texture</span></div>
+    <div class="f"><label>Color</label><input type="color" id="tColor"><span class="muted">Solid color, and the base for pixel noise</span></div>
     <div class="f"><label>Texture</label>
       <div class="swatch tex" id="tSwatch"></div>
+      <button id="tTexCreate">Create</button>
       <button id="tTexImport">Import</button>
-      <button id="tTexClear">Reset</button>
+      <button id="tTexClear">Remove</button>
     </div>
+    <div class="f"><label></label><span class="muted" id="tTexNote"></span></div>
     <div class="f"><label></label><button id="tTexAll">Use this texture on all tiers</button></div>
   </div>
   <div class="dlg-foot">
@@ -207,6 +229,32 @@ input[type=color]{width:40px;height:30px;border:2px solid var(--line);background
   <div class="dlg-foot"><button class="primary" id="capSave">Save</button><button id="capClear">Remove caption</button></div>
 </dialog>
 
+<!-- Texture creator -->
+<dialog id="texDlg">
+  <div class="dlg-head"><h2 id="texTitle">Create texture</h2><button data-close>Cancel</button></div>
+  <div class="dlg-body">
+    <div class="studio">
+      <div class="canvas-wrap"><canvas id="texCanvas" width="16" height="16"></canvas><canvas id="texGrid" width="384" height="384"></canvas></div>
+      <div class="studio-side">
+        <div class="f"><label>Size</label>
+          <div class="seg" id="texSize"><button data-size="8">8</button><button data-size="16">16</button><button data-size="32">32</button></div>
+        </div>
+        <div class="f"><label>Tool</label>
+          <div class="seg" id="texTool"><button data-tool="pen">Pencil</button><button data-tool="fill">Fill</button><button data-tool="pick">Picker</button></div>
+        </div>
+        <div class="f"><label>Color</label><input type="color" id="texColor"><div class="palette" id="texPalette"></div></div>
+        <div class="f"><label>Generate</label>
+          <div class="seg"><button data-gen="solid">Solid</button><button data-gen="noise">Noise</button><button data-gen="bricks">Bricks</button><button data-gen="checker">Checker</button><button data-gen="stripes">Stripes</button></div>
+        </div>
+        <div class="f"><label>Variation</label><input type="range" id="texVar" min="0" max="40" value="10"><output id="texVarOut">10</output></div>
+        <div class="f"><label>Grid lines</label><input type="checkbox" id="texShowGrid" checked><span class="muted">Ctrl+Z to undo</span></div>
+        <div id="texTile" title="Tiled preview"></div>
+      </div>
+    </div>
+  </div>
+  <div class="dlg-foot"><button class="primary" id="texApply">Apply</button><button id="texUndo">Undo</button><button id="texClear">Clear to color</button></div>
+</dialog>
+
 <!-- Settings -->
 <dialog id="setDlg">
   <div class="dlg-head"><h2>Customize</h2><button data-close>Close</button></div>
@@ -217,28 +265,45 @@ input[type=color]{width:40px;height:30px;border:2px solid var(--line);background
       <div class="f"><label></label><button id="sFontImport">Import font file</button><button id="sFontDelete" class="danger" hidden>Remove font</button></div>
       <div class="f"><label>Size</label><input type="range" data-k="fontSize" min="16" max="110"><output></output></div>
       <div class="f"><label>Weight</label><input type="range" data-k="fontWeight" min="100" max="900" step="100"><output></output></div>
-      <div class="f"><label>Outline</label><input type="range" data-k="outline" min="0" max="14"><output></output></div>
       <div class="f"><label>Text color</label><input type="color" data-k="textColor"></div>
+      <div class="f"><label>Outline</label><input type="checkbox" data-k="outlineOn"><span class="muted">Stroke around the letters</span></div>
+      <div class="sub" id="outlineOpts">
+        <div class="f"><label>Thickness</label><input type="range" data-k="outline" min="1" max="14"><output></output></div>
+        <div class="f"><label>Color</label><input type="color" data-k="outlineColor"></div>
+      </div>
       <div class="f"><label>Drop shadow</label><input type="checkbox" data-k="shadow"></div>
+      <div class="sub" id="shadowOpts">
+        <div class="f"><label>Offset X</label><input type="range" data-k="shadowX" min="-20" max="20"><output></output></div>
+        <div class="f"><label>Offset Y</label><input type="range" data-k="shadowY" min="-20" max="20"><output></output></div>
+        <div class="f"><label>Blur</label><input type="range" data-k="shadowBlur" min="0" max="30"><output></output></div>
+        <div class="f"><label>Opacity</label><input type="range" data-k="shadowOpacity" min="0" max="100" step="5"><output></output></div>
+        <div class="f"><label>Color</label><input type="color" data-k="shadowColor"></div>
+      </div>
     </fieldset>
 
     <fieldset><legend>Textures</legend>
-      <div class="f"><label>Row background</label>
+      <div class="f"><label>Tier labels</label>
+        <select data-k="labelMode"><option value="solid">Solid color</option><option value="noise">Pixel noise</option></select>
+        <span class="muted">Per-tier textures: click a tier</span>
+      </div>
+      <div class="f"><label>Rows</label>
         <div class="swatch tex" id="sRowSwatch"></div>
         <input type="color" data-k="rowColor">
-        <button id="sRowImport">Import</button><button id="sRowClear">Reset</button>
+        <select data-k="rowMode"><option value="solid">Solid color</option><option value="noise">Pixel noise</option><option value="custom">Custom texture</option></select>
       </div>
-      <div class="f"><label>Page background</label>
+      <div class="f"><label></label><button data-create="row">Create texture</button><button data-import="row">Import image</button></div>
+      <div class="f"><label>Page</label>
         <div class="swatch tex" id="sPageSwatch"></div>
         <input type="color" data-k="pageColor">
-        <button id="sPageImport">Import</button><button id="sPageClear">Reset</button>
+        <select data-k="pageMode"><option value="solid">Solid color</option><option value="noise">Pixel noise</option><option value="custom">Custom texture</option></select>
       </div>
+      <div class="f"><label></label><button data-create="page">Create texture</button><button data-import="page">Import image</button></div>
+      <div class="f"><label>Noise strength</label><input type="range" data-k="noiseAmount" min="1" max="30"><output></output></div>
       <div class="f"><label>Tier label fit</label>
         <select data-k="labelFit"><option value="tile">Tile (repeat)</option><option value="cover">Stretch to fill</option></select>
       </div>
       <div class="f"><label>Texture scale</label><input type="range" data-k="texScale" min="16" max="400" step="4"><output></output></div>
-      <div class="f"><label>Pixelated</label><input type="checkbox" data-k="pixelated"><span class="muted">Crisp pixels when scaling up (good for pixel-art textures)</span></div>
-      <div class="f"><label>Auto pixel noise</label><input type="checkbox" data-k="noise"><span class="muted">Blocky noise when no texture is imported</span></div>
+      <div class="f"><label>Pixelated</label><input type="checkbox" data-k="pixelated"><span class="muted">Crisp pixels when scaling up</span></div>
     </fieldset>
 
     <fieldset><legend>Layout</legend>
@@ -260,9 +325,12 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 const BUILTIN_FONTS = ['Inter','Arial Black','Impact','Courier New','Consolas','Comic Sans MS','Georgia','Segoe UI','Trebuchet MS','Verdana'];
 const DEFAULT_TIERS = [['S','#e8302a'],['A','#f47a1f'],['B','#f7c21d'],['C','#7fcc21'],['D','#24a8e8'],['F','#e040c8']];
 const DEFAULT_LOOK = {
-  font:'Inter', fontWeight:700, fontSize:56, outline:5, textColor:'#ffffff', shadow:true,
+  font:'Inter', fontWeight:700, fontSize:56, textColor:'#ffffff',
+  outlineOn:true, outline:5, outlineColor:'#000000',
+  shadow:true, shadowX:3, shadowY:4, shadowBlur:0, shadowOpacity:100, shadowColor:'#000000',
+  labelMode:'noise', rowMode:'noise', pageMode:'solid', noiseAmount:8,
   rowColor:'#595959', rowTexture:null, pageColor:'#1e1e1e', pageTexture:null,
-  labelFit:'tile', texScale:96, pixelated:true, noise:true,
+  labelFit:'tile', texScale:96, pixelated:true,
   labelWidth:110, rowHeight:110, itemSize:90, title:'TIER LIST'
 };
 function defaultState(){
@@ -270,6 +338,18 @@ function defaultState(){
     tiers: DEFAULT_TIERS.map(([label,color]) => ({id:uid(), label, color, texture:null, items:[]})),
     pool: [], items: {}, fonts: [], s: {...DEFAULT_LOOK}
   };
+}
+// Bring settings saved by older versions up to date.
+function normalizeLook(old={}){
+  const s={...DEFAULT_LOOK,...old};
+  if(!('rowMode' in old) && 'noise' in old){
+    s.labelMode = old.noise ? 'noise' : 'solid';
+    s.rowMode = old.rowTexture ? 'custom' : (old.noise ? 'noise' : 'solid');
+    s.pageMode = old.pageTexture ? 'custom' : 'solid';
+  }
+  if(!('outlineOn' in old) && old.outline===0){ s.outlineOn=false; s.outline=5; }
+  delete s.noise;
+  return s;
 }
 let state = defaultState();
 const S = () => state.s;
@@ -293,19 +373,33 @@ const clamp = v => Math.max(0,Math.min(255,Math.round(v)));
 function hexToRgb(h){ h=h.replace('#',''); return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)); }
 function rng(seed){ let a=seed>>>0; return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}; }
 const noiseCache = {};
-function noiseTex(hex){
-  if(noiseCache[hex]) return noiseCache[hex];
+function noiseTex(hex, amt=S().noiseAmount){
+  const key=hex+'|'+amt; if(noiseCache[key]) return noiseCache[key];
   const n=16, c=document.createElement('canvas'); c.width=c.height=n;
   const x=c.getContext('2d'), [r,g,b]=hexToRgb(hex), rand=rng(parseInt(hex.slice(1),16)+7);
   for(let i=0;i<n;i++) for(let j=0;j<n;j++){
-    const f = 1 + (rand()-.5)*.16;
+    const f = 1 + (rand()-.5)*2*amt/100;
     x.fillStyle=`rgb(${clamp(r*f)},${clamp(g*f)},${clamp(b*f)})`; x.fillRect(i,j,1,1);
   }
-  return noiseCache[hex]=c.toDataURL();
+  return noiseCache[key]=c.toDataURL();
 }
-const tierTex = t => t.texture || (S().noise ? noiseTex(t.color) : null);
-const rowTex  = () => S().rowTexture || (S().noise ? noiseTex(S().rowColor) : null);
-const pageTex = () => S().pageTexture || null;
+// A surface is drawn as: solid color, pixel noise from that color, or a custom texture image.
+const tierTex = t => t.texture || (S().labelMode==='noise' ? noiseTex(t.color) : null);
+function surfTex(kind){
+  const s=S(), mode=s[kind+'Mode'];
+  if(mode==='custom') return s[kind+'Texture'] || null;
+  if(mode==='noise') return noiseTex(s[kind+'Color']);
+  return null;
+}
+const rowTex  = () => surfTex('row');
+const pageTex = () => surfTex('page');
+function rgba(hex, opacity){ const [r,g,b]=hexToRgb(hex); return `rgba(${r},${g},${b},${opacity/100})`; }
+// Shadow as {x,y,blur,color}, scaled for smaller text; null when off.
+function shadowSpec(k=1){
+  const s=S(); if(!s.shadow) return null;
+  return {x:s.shadowX*k, y:s.shadowY*k, blur:s.shadowBlur*k, color:rgba(s.shadowColor,s.shadowOpacity)};
+}
+const cssShadow = sp => sp ? `${sp.x}px ${sp.y}px ${sp.blur}px ${sp.color}` : 'none';
 const bg = (color, src) => `${color}${src?` url("${src}")`:''}`;
 
 function readFile(file, as='dataURL'){
@@ -343,7 +437,12 @@ function applyLook(){
   root.setProperty('--tier-font',`"${s.font}"`);
   root.setProperty('--tier-size',s.fontSize+'px');
   root.setProperty('--tier-weight',s.fontWeight);
-  root.setProperty('--outline',(s.outline*2)+'px');
+  root.setProperty('--outline',(s.outlineOn ? s.outline*2 : 0)+'px');
+  root.setProperty('--outline-color',s.outlineColor);
+  root.setProperty('--cap-stroke',s.outlineOn?'2px':'0px');
+  root.setProperty('--title-stroke',s.outlineOn?'5px':'0px');
+  root.setProperty('--shadow',cssShadow(shadowSpec(1)));
+  root.setProperty('--shadow-sm',cssShadow(shadowSpec(.5)));
   root.setProperty('--text-color',s.textColor);
   document.body.classList.toggle('pixelated',s.pixelated);
   document.body.style.background = bg(s.pageColor,pageTex());
@@ -367,7 +466,7 @@ function render(){
   for(const t of state.tiers){
     const row=document.createElement('div'); row.className='row';
     const lab=document.createElement('div');
-    lab.className='label tex'+(S().labelFit==='cover'&&t.texture?' cover':'')+(S().shadow?' shadow':'');
+    lab.className='label tex'+(S().labelFit==='cover'&&t.texture?' cover':'');
     lab.style.background=bg(t.color,tierTex(t));
     lab.style.backgroundSize = (S().labelFit==='cover'&&t.texture)?'cover':'var(--tex)';
     lab.style.backgroundPosition = (S().labelFit==='cover'&&t.texture)?'center':'0 0';
@@ -459,7 +558,8 @@ document.addEventListener('drop',e=>{
 /* ---------- dialogs ---------- */
 document.querySelectorAll('dialog').forEach(d=>{
   d.querySelector('[data-close]').onclick=()=>d.close();
-  d.addEventListener('click',e=>{ if(e.target===d) d.close(); });
+  // The texture creator only closes from its buttons, so a stray drag can't lose a drawing.
+  if(d.id!=='texDlg') d.addEventListener('click',e=>{ if(e.target===d) d.close(); });
 });
 
 /* tier editor */
@@ -472,6 +572,9 @@ function refreshTierDlg(){
   p.style.backgroundSize=(S().labelFit==='cover'&&t.texture)?'cover':'var(--tex)';
   p.firstChild.textContent=t.label||' ';
   $('#tSwatch').style.background=bg(t.color,tierTex(t)); $('#tSwatch').style.backgroundSize='cover';
+  $('#tTexNote').textContent = t.texture ? 'Using a custom texture.'
+    : `No custom texture: showing ${S().labelMode==='noise'?'pixel noise':'a solid color'} (set in Customize).`;
+  $('#tTexClear').disabled=!t.texture;
   requestAnimationFrame(fitLabels);
 }
 function openTier(id){ curTier=id; refreshTierDlg(); $('#tierDlg').showModal(); }
@@ -479,7 +582,10 @@ $('#tLabel').oninput=e=>{ T().label=e.target.value; refreshTierDlg(); commit(); 
 $('#tColor').oninput=e=>{ T().color=e.target.value; refreshTierDlg(); commit(); };
 $('#tTexImport').onclick=async()=>{ const [f]=await pickFile($('#fileOne')); if(!f) return; T().texture=await shrink(await readFile(f),1024); refreshTierDlg(); commit(); };
 $('#tTexClear').onclick=()=>{ T().texture=null; refreshTierDlg(); commit(); };
-$('#tTexAll').onclick=()=>{ const tex=T().texture; if(!tex){ alert('Import a texture for this tier first.'); return; }
+$('#tTexCreate').onclick=()=>{ const t=T();
+  openStudio({title:`Texture: tier ${t.label}`, src:t.texture, color:t.color,
+    onApply:src=>{ t.texture=src; commit(); refreshTierDlg(); }}); };
+$('#tTexAll').onclick=()=>{ const tex=T().texture; if(!tex){ alert('Create or import a texture for this tier first.'); return; }
   if(confirm('Apply this texture to every tier label?')){ state.tiers.forEach(t=>t.texture=tex); commit(); } };
 function moveTier(d){ const i=state.tiers.findIndex(t=>t.id===curTier), j=i+d; if(j<0||j>=state.tiers.length) return;
   [state.tiers[i],state.tiers[j]]=[state.tiers[j],state.tiers[i]]; commit(); }
@@ -501,6 +607,118 @@ $('#capSave').onclick=()=>saveCaption($('#capText').value);
 $('#capClear').onclick=()=>saveCaption('');
 $('#capForm').onsubmit=e=>{ e.preventDefault(); saveCaption($('#capText').value); };
 
+/* ---------- texture creator ---------- */
+const studio = { n:16, tool:'pen', color:'#808080', undo:[], opts:null, drawing:false, last:null };
+const tc = $('#texCanvas'), tctx = tc.getContext('2d', {willReadFrequently:true});
+const PALETTE = ['#000000','#2b2b2b','#595959','#8a8a8a','#c6c6c6','#ffffff','#e8302a','#f47a1f','#f7c21d',
+  '#7fcc21','#24a8e8','#8c2fc9','#e040c8','#7a5230','#4a7a2c','#2f4f8f'];
+PALETTE.forEach(c=>{ const b=document.createElement('button'); b.style.background=c; b.dataset.c=c; b.title=c; b.onclick=()=>setColor(c); $('#texPalette').append(b); });
+
+function markSeg(sel, attr, val){ document.querySelectorAll(`${sel} button`).forEach(b=>b.classList.toggle('on', b.dataset[attr]===String(val))); }
+function setColor(hex){ studio.color=hex; $('#texColor').value=hex; markSeg('#texPalette','c',hex); }
+function setTool(t){ studio.tool=t; markSeg('#texTool','tool',t); }
+function studioChanged(){ const t=$('#texTile'); t.style.backgroundImage=`url(${tc.toDataURL()})`; t.style.backgroundSize=`${studio.n*4}px`; }
+function snapshot(){ studio.undo.push(tctx.getImageData(0,0,studio.n,studio.n)); if(studio.undo.length>80) studio.undo.shift(); }
+function resizeCanvas(n){ tc.width=tc.height=studio.n=n; tctx.imageSmoothingEnabled=false; markSeg('#texSize','size',n); drawGrid(); }
+function setSize(n){
+  if(n===studio.n) return;
+  snapshot();
+  const tmp=document.createElement('canvas'); tmp.width=tmp.height=studio.n; tmp.getContext('2d').drawImage(tc,0,0);
+  resizeCanvas(n); tctx.drawImage(tmp,0,0,n,n); studioChanged();
+}
+function undo(){ const d=studio.undo.pop(); if(!d) return; if(d.width!==studio.n) resizeCanvas(d.width); tctx.putImageData(d,0,0); studioChanged(); }
+function drawGrid(){
+  const g=$('#texGrid'), x=g.getContext('2d'); x.clearRect(0,0,g.width,g.height);
+  if(!$('#texShowGrid').checked) return;
+  const s=g.width/studio.n; x.strokeStyle='rgba(0,0,0,.35)'; x.lineWidth=1; x.beginPath();
+  for(let i=1;i<studio.n;i++){ const p=Math.round(i*s)+.5; x.moveTo(p,0); x.lineTo(p,g.height); x.moveTo(0,p); x.lineTo(g.width,p); }
+  x.stroke();
+}
+function cellAt(e){ const r=tc.getBoundingClientRect(); return [Math.floor((e.clientX-r.left)/r.width*studio.n), Math.floor((e.clientY-r.top)/r.height*studio.n)]; }
+function setPx(x,y){ tctx.fillStyle=studio.color; tctx.fillRect(x,y,1,1); }
+function getPx(x,y){ const d=tctx.getImageData(x,y,1,1).data; return '#'+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,'0')).join(''); }
+function line([x0,y0],[x1,y1]){
+  const dx=Math.abs(x1-x0), dy=-Math.abs(y1-y0), sx=x0<x1?1:-1, sy=y0<y1?1:-1; let err=dx+dy;
+  for(;;){ setPx(x0,y0); if(x0===x1&&y0===y1) break; const e2=2*err; if(e2>=dy){err+=dy;x0+=sx;} if(e2<=dx){err+=dx;y0+=sy;} }
+}
+function floodFill(x,y){
+  const n=studio.n, img=tctx.getImageData(0,0,n,n), d=img.data, at=(x,y)=>(y*n+x)*4;
+  const target=d.slice(at(x,y),at(x,y)+4), [r,g,b]=hexToRgb(studio.color);
+  if(target[0]===r&&target[1]===g&&target[2]===b&&target[3]===255) return;
+  const same=i=>d[i]===target[0]&&d[i+1]===target[1]&&d[i+2]===target[2]&&d[i+3]===target[3];
+  const stack=[[x,y]];
+  while(stack.length){
+    const [cx,cy]=stack.pop(); if(cx<0||cy<0||cx>=n||cy>=n) continue;
+    const i=at(cx,cy); if(!same(i)) continue;
+    d[i]=r; d[i+1]=g; d[i+2]=b; d[i+3]=255;
+    stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+  }
+  tctx.putImageData(img,0,0);
+}
+// Pattern generators, all built from the current color.
+function generate(kind){
+  snapshot();
+  const n=studio.n, [r,g,b]=hexToRgb(studio.color), v=+$('#texVar').value/100;
+  const jitter=()=>1+(Math.random()-.5)*2*v;
+  const bh=Math.max(2,n/4), bw=Math.max(4,n/2), cell=Math.max(1,n/4), stripe=Math.max(1,n/8);
+  const brickShade={};
+  for(let y=0;y<n;y++) for(let x=0;x<n;x++){
+    let f=1;
+    if(kind==='noise') f=jitter();
+    else if(kind==='checker') f=((Math.floor(x/cell)+Math.floor(y/cell))%2 ? .8 : 1)*jitter();
+    else if(kind==='stripes') f=(Math.floor(y/stripe)%2 ? .82 : 1)*jitter();
+    else if(kind==='bricks'){
+      const row=Math.floor(y/bh), bx=x+(row%2?bw/2:0), col=Math.floor(bx/bw)%(n/bw);
+      if(y%bh===bh-1 || bx%bw===bw-1) f=.6*jitter();
+      else { const key=row+':'+col; brickShade[key]??=1+(Math.random()-.5)*v; f=brickShade[key]*(1+(Math.random()-.5)*v*.5); }
+    }
+    tctx.fillStyle=`rgb(${clamp(r*f)},${clamp(g*f)},${clamp(b*f)})`; tctx.fillRect(x,y,1,1);
+  }
+  studioChanged();
+}
+async function openStudio(opts){
+  studio.opts=opts; studio.undo=[];
+  $('#texTitle').textContent=opts.title||'Create texture';
+  setColor(opts.color||'#808080'); setTool('pen');
+  let loaded=false;
+  if(opts.src){
+    try{ const img=await loadImg(opts.src);
+      if(img.width===img.height && img.width<=64){ resizeCanvas(img.width); tctx.clearRect(0,0,img.width,img.width); tctx.drawImage(img,0,0); loaded=true; }
+    }catch{}
+  }
+  if(!loaded){ resizeCanvas(16); generate('noise'); studio.undo=[]; }
+  studioChanged(); $('#texDlg').showModal();
+}
+tc.addEventListener('pointerdown',e=>{
+  const [x,y]=cellAt(e); if(x<0||y<0||x>=studio.n||y>=studio.n) return;
+  const tool=(e.button===2||e.altKey) ? 'pick' : studio.tool;
+  if(tool==='pick'){ setColor(getPx(x,y)); return; }
+  snapshot();
+  if(tool==='fill'){ floodFill(x,y); studioChanged(); return; }
+  studio.drawing=true; tc.setPointerCapture(e.pointerId); setPx(x,y); studio.last=[x,y]; studioChanged();
+});
+tc.addEventListener('pointermove',e=>{ if(!studio.drawing) return; const p=cellAt(e); line(studio.last,p); studio.last=p; studioChanged(); });
+tc.addEventListener('pointerup',()=>{ studio.drawing=false; });
+tc.addEventListener('contextmenu',e=>e.preventDefault());
+$('#texColor').oninput=e=>setColor(e.target.value);
+$('#texVar').oninput=e=>$('#texVarOut').textContent=e.target.value;
+$('#texShowGrid').onchange=drawGrid;
+document.querySelectorAll('#texSize button').forEach(b=>b.onclick=()=>setSize(+b.dataset.size));
+document.querySelectorAll('#texTool button').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+document.querySelectorAll('#texDlg [data-gen]').forEach(b=>b.onclick=()=>generate(b.dataset.gen));
+$('#texUndo').onclick=undo;
+$('#texClear').onclick=()=>generate('solid');
+$('#texDlg').addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); } });
+function closeStudio(apply){
+  const o=studio.opts; studio.opts=null; studio.drawing=false;
+  const src=apply ? tc.toDataURL('image/png') : null;
+  $('#texDlg').close();
+  if(apply) o?.onApply?.(src); else o?.onCancel?.();
+}
+$('#texApply').onclick=()=>closeStudio(true);
+$('#texDlg [data-close]').onclick=()=>closeStudio(false);
+$('#texDlg').addEventListener('cancel',e=>{ e.preventDefault(); closeStudio(false); });
+
 /* settings */
 function fillFontSelect(){
   const sel=$('#sFont'); sel.replaceChildren();
@@ -520,9 +738,10 @@ function refreshSettings(){
     const out=el.nextElementSibling; if(out?.tagName==='OUTPUT') out.textContent=v;
   });
   fillFontSelect();
+  $('#outlineOpts').hidden=!S().outlineOn;
+  $('#shadowOpts').hidden=!S().shadow;
   const p=$('#sPreview'), t=state.tiers[0];
   p.style.background=t?bg(t.color,tierTex(t)):'#444'; p.style.backgroundSize='var(--tex)';
-  p.classList.toggle('shadow',S().shadow); p.firstChild.style.textShadow=S().shadow?'3px 4px 0 #000':'';
   p.firstChild.textContent=state.tiers.map(t=>t.label).join(' ').slice(0,16)||'S A B';
   const rs=$('#sRowSwatch'); rs.style.background=bg(S().rowColor,rowTex()); rs.style.backgroundSize='cover';
   const ps=$('#sPageSwatch'); ps.style.background=bg(S().pageColor,pageTex()); ps.style.backgroundSize='cover';
@@ -531,9 +750,27 @@ function refreshSettings(){
 document.querySelectorAll('#setDlg [data-k]').forEach(el=>{
   el.addEventListener('input',()=>{
     const k=el.dataset.k;
+    const prev=S()[k];
     S()[k] = el.type==='checkbox' ? el.checked : (el.type==='range' ? +el.value : el.value);
+    // Picking "Custom texture" with nothing made yet opens the creator; cancelling puts the mode back.
+    const surf=k.replace(/Mode$/,'');
+    if(k!==surf && el.value==='custom' && !S()[surf+'Texture']){
+      openStudio({title:`Texture: ${surf==='row'?'rows':'page'}`, color:S()[surf+'Color'],
+        onApply:src=>{ S()[surf+'Texture']=src; commit(); refreshSettings(); },
+        onCancel:()=>{ S()[k]=prev; commit(); refreshSettings(); }});
+    }
     commit(); refreshSettings();
   });
+});
+document.querySelectorAll('#setDlg [data-create]').forEach(b=>b.onclick=()=>{
+  const surf=b.dataset.create;
+  openStudio({title:`Texture: ${surf==='row'?'rows':'page'}`, src:S()[surf+'Texture'], color:S()[surf+'Color'],
+    onApply:src=>{ S()[surf+'Texture']=src; S()[surf+'Mode']='custom'; commit(); refreshSettings(); }});
+});
+document.querySelectorAll('#setDlg [data-import]').forEach(b=>b.onclick=async()=>{
+  const surf=b.dataset.import, [f]=await pickFile($('#fileOne')); if(!f) return;
+  S()[surf+'Texture']=await shrink(await readFile(f), surf==='page'?1600:1024); S()[surf+'Mode']='custom';
+  commit(); refreshSettings();
 });
 $('#sFont').onchange=e=>{ S().font=e.target.value; commit(); refreshSettings(); };
 $('#sFontImport').onclick=async()=>{
@@ -544,10 +781,6 @@ $('#sFontImport').onclick=async()=>{
   await registerFont(font); state.fonts.push(font); S().font=name; commit(); refreshSettings();
 };
 $('#sFontDelete').onclick=()=>{ state.fonts=state.fonts.filter(f=>f.name!==S().font); S().font=DEFAULT_LOOK.font; commit(); refreshSettings(); };
-$('#sRowImport').onclick=async()=>{ const [f]=await pickFile($('#fileOne')); if(!f) return; S().rowTexture=await shrink(await readFile(f),1024); commit(); refreshSettings(); };
-$('#sRowClear').onclick=()=>{ S().rowTexture=null; S().rowColor=DEFAULT_LOOK.rowColor; commit(); refreshSettings(); };
-$('#sPageImport').onclick=async()=>{ const [f]=await pickFile($('#fileOne')); if(!f) return; S().pageTexture=await shrink(await readFile(f),1600); commit(); refreshSettings(); };
-$('#sPageClear').onclick=()=>{ S().pageTexture=null; S().pageColor=DEFAULT_LOOK.pageColor; commit(); refreshSettings(); };
 $('#sResetLook').onclick=()=>{ if(!confirm('Reset fonts, textures, colors and sizes to defaults? Your items and tiers stay.')) return;
   state.s={...DEFAULT_LOOK}; DEFAULT_TIERS.forEach(([l,c],i)=>{ if(state.tiers[i]){ state.tiers[i].texture=null; state.tiers[i].color=c; } }); commit(); refreshSettings(); };
 $('#sResetAll').onclick=()=>{ if(!confirm('Clear everything, including all images? This cannot be undone (export first if you want a backup).')) return;
@@ -566,7 +799,7 @@ $('#btnImport').onclick=async()=>{
   try{
     const s=JSON.parse(await readFile(f,'text'));
     if(!Array.isArray(s.tiers)||!s.items) throw new Error('Not a tier list file');
-    s.s={...DEFAULT_LOOK,...s.s}; s.fonts ||= []; s.pool ||= [];
+    s.s=normalizeLook(s.s); s.fonts ||= []; s.pool ||= [];
     state=s; for(const font of state.fonts) await registerFont(font); commit();
   }catch(e){ alert('Could not import: '+e.message); }
 };
@@ -586,13 +819,16 @@ async function fillTex(ctx,x,y,w,h,color,src,cover=false){
   ctx.restore();
 }
 function rrect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
+// Text with optional outline (stroke) and drop shadow, matching the on-screen style.
 function outlinedText(ctx,text,cx,cy,size,font,stroke,color,shadow,maxW){
   ctx.font=`${S().fontWeight} ${size}px "${font}"`;
-  const w=ctx.measureText(text).width; if(w>maxW){ size*=maxW/w; ctx.font=`${S().fontWeight} ${size}px "${font}"`; }
+  const w=ctx.measureText(text).width+stroke; if(w>maxW){ size*=maxW/w; stroke*=maxW/w; ctx.font=`${S().fontWeight} ${size}px "${font}"`; }
   ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
-  const draw=(dx,dy,col,st)=>{ if(st>0){ ctx.lineWidth=st; ctx.strokeStyle=st&&col==='#000'?'#000':'#000'; ctx.strokeText(text,cx+dx,cy+dy);} ctx.fillStyle=col; ctx.fillText(text,cx+dx,cy+dy); };
-  if(shadow) draw(3,4,'#000',stroke);
-  draw(0,0,color,stroke);
+  ctx.save();
+  if(shadow){ ctx.shadowColor=shadow.color; ctx.shadowOffsetX=shadow.x; ctx.shadowOffsetY=shadow.y; ctx.shadowBlur=shadow.blur; }
+  if(stroke>0){ ctx.lineWidth=stroke; ctx.strokeStyle=S().outlineColor; ctx.strokeText(text,cx,cy); ctx.shadowColor='transparent'; }
+  ctx.fillStyle=color; ctx.fillText(text,cx,cy);
+  ctx.restore();
 }
 $('#btnPng').onclick=async()=>{
   await document.fonts.ready;
@@ -604,12 +840,12 @@ $('#btnPng').onclick=async()=>{
   const ctx=c.getContext('2d'); ctx.imageSmoothingEnabled=!s.pixelated;
   await fillTex(ctx,0,0,c.width,c.height,s.pageColor,pageTex());
   ctx.imageSmoothingEnabled=!s.pixelated;
-  outlinedText(ctx,s.title||'TIER LIST',c.width/2,M+titleH/2-6,34,s.font,6,'#fff',true,W);
+  outlinedText(ctx,s.title||'TIER LIST',c.width/2,M+titleH/2-6,34,s.font,s.outlineOn?6:0,'#fff',shadowSpec(.6),W);
   let y=M+titleH;
   for(const [i,t] of state.tiers.entries()){
     const h=heights[i];
     await fillTex(ctx,M,y,lw,h,t.color,tierTex(t),s.labelFit==='cover'&&!!t.texture);
-    outlinedText(ctx,t.label,M+lw/2,y+h/2+2,s.fontSize,s.font,s.outline*2,s.textColor,s.shadow,lw-10);
+    outlinedText(ctx,t.label,M+lw/2,y+h/2+2,s.fontSize,s.font,s.outlineOn?s.outline*2:0,s.textColor,shadowSpec(1),lw-10);
     const ax=M+lw+10; await fillTex(ctx,ax,y,areaW,h,s.rowColor,rowTex());
     for(const [k,id] of t.items.entries()){
       const item=state.items[id]; if(!item) continue;
@@ -619,7 +855,7 @@ $('#btnPng').onclick=async()=>{
       const bw=it-inset*2, bh=it-inset*2-capH, k2=Math.min(bw/img.width,bh/img.height);
       const ow=img.width*k2, oh=img.height*k2;
       ctx.drawImage(img,ix+inset+(bw-ow)/2,iy+inset+(bh-oh)/2,ow,oh);
-      if(item.caption) outlinedText(ctx,item.caption.toUpperCase(),ix+it/2,iy+it-inset-capH/2+2,it*.12,s.font,3,'#fff',false,it-8);
+      if(item.caption) outlinedText(ctx,item.caption.toUpperCase(),ix+it/2,iy+it-inset-capH/2+2,it*.12,s.font,s.outlineOn?3:0,'#fff',shadowSpec(.5),it-8);
       ctx.lineWidth=3; ctx.strokeStyle='#fff'; rrect(ctx,ix+1.5,iy+1.5,it-3,it-3,6); ctx.stroke();
     }
     y+=h+gap;
@@ -631,7 +867,7 @@ $('#btnPng').onclick=async()=>{
 (async()=>{
   try{
     const saved=await db.get('state');
-    if(saved?.tiers){ saved.s={...DEFAULT_LOOK,...saved.s}; saved.fonts ||= []; saved.pool ||= []; state=saved; }
+    if(saved?.tiers){ saved.s=normalizeLook(saved.s); saved.fonts ||= []; saved.pool ||= []; state=saved; }
   }catch(e){ console.warn('Load failed',e); }
   for(const f of state.fonts) await registerFont(f);
   render();
