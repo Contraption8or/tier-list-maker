@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, dialog, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
 
 let win;
@@ -32,6 +33,13 @@ function createWindow() {
 function setupUpdates() {
   // Only packaged builds can update; `npm start` skips this.
   if (!app.isPackaged) return;
+
+  // Write update activity to <userData>/updater.log for troubleshooting.
+  const logFile = path.join(app.getPath('userData'), 'updater.log');
+  const log = (level) => (...args) => {
+    try { fs.appendFileSync(logFile, `${new Date().toISOString()} [${level}] ${args.join(' ')}\n`); } catch {}
+  };
+  autoUpdater.logger = { info: log('info'), warn: log('warn'), error: log('error'), debug: () => {} };
 
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
