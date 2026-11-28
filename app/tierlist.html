@@ -9,6 +9,8 @@
 :root{
   --label-w:110px; --row-h:110px; --item:90px; --tex:96px;
   --tier-font:'Inter'; --tier-weight:700; --tier-size:56px; --outline:5px; --text-color:#fff;
+  --item-border:3px; --item-border-color:#fff; --item-radius:3px; --item-pad:6px; --item-gap:6px;
+  --item-shadow:0 3px 0 #0008; --cap-size:11px; --cap-color:#fff;
   --outline-color:#000; --cap-stroke:2px; --title-stroke:5px; --shadow:3px 4px 0 #000; --shadow-sm:2px 2px 0 #000;
   --ui:'Consolas','Courier New',monospace;
   --panel:#1b1b1b; --panel-2:#242424; --line:#000; --hi:#3a3a3a; --lo:#101010; --muted:#8a8a8a;
@@ -66,36 +68,43 @@ button.danger:hover{background:#5a2222;color:#fff}
 .label.cover{background-size:cover;background-position:center}
 .label span,.preview-label span{display:inline-block;white-space:nowrap;transform-origin:center;text-shadow:var(--shadow)}
 .dropzone{
-  flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;padding:6px;
+  flex:1;display:flex;flex-wrap:wrap;align-content:flex-start;gap:var(--item-gap);padding:var(--item-gap);
   background-color:#595959;background-size:var(--tex);min-height:var(--row-h);
   outline:3px solid transparent;outline-offset:-3px;
 }
 .dropzone.fileover{outline-color:#fff}
 
 /* ---- items ---- */
+/* Look comes from Customize → Items (CSS vars) plus per-item overrides set inline. */
 .item{
   width:var(--item);height:var(--item);flex:none;position:relative;
-  border:3px solid #fff;border-radius:3px;background:#2b2b2b;
+  border:var(--item-border) solid var(--item-border-color);border-radius:var(--item-radius);
+  background-color:#2b2b2b;background-size:100% 100%;
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  overflow:hidden;cursor:grab;user-select:none;box-shadow:0 3px 0 #0008;
+  overflow:hidden;cursor:grab;user-select:none;box-shadow:var(--item-shadow);
 }
 .item:active{cursor:grabbing}
-.item img{flex:1;min-height:0;width:100%;object-fit:contain;padding:6px;pointer-events:none}
+.item img{flex:1;min-height:0;width:100%;object-fit:contain;padding:var(--item-pad);pointer-events:none}
+.item.fit-cover img{object-fit:cover}
 .item .cap{
-  font-family:var(--tier-font);font-weight:var(--tier-weight);font-size:calc(var(--item) * .12);color:#fff;
+  font-family:var(--tier-font);font-weight:var(--tier-weight);font-size:var(--cap-size);color:var(--cap-color);
   -webkit-text-stroke:var(--cap-stroke) var(--outline-color);paint-order:stroke fill;text-shadow:var(--shadow-sm);
   text-align:center;line-height:1.05;
-  padding:0 3px 5px;max-width:100%;overflow:hidden;text-transform:uppercase;
+  padding:0 3px 5px;max-width:100%;overflow:hidden;text-transform:uppercase;white-space:nowrap;
 }
 .item .cap:empty{display:none}
+.cap-top .item .cap{order:-1;padding:5px 3px 0}
+.cap-overlay .item .cap{position:absolute;left:0;right:0;bottom:0;max-width:none;padding:3px 3px 4px;background:rgba(0,0,0,.67)}
+.cap-hidden .item .cap{display:none}
+.item-sample{display:flex;justify-content:center;padding:10px;border:2px solid var(--line);background-size:var(--tex)}
+.item-sample .item{cursor:default}
 .item .x{
   position:absolute;top:0;right:0;width:20px;height:20px;padding:0;
   background:#000;color:#fff;border:0;box-shadow:none;font:700 12px/20px var(--ui);display:none;
 }
 .item .x:hover{background:#b02a2a}
 .item:hover .x{display:block}
-.item.dragging{opacity:.25}
-.placeholder{width:var(--item);height:var(--item);flex:none;border:3px dashed #fff;background:#0004}
+.item.dragging{opacity:.5}
 
 /* ---- unranked tray ---- */
 #poolWrap{max-width:1500px;margin:20px auto 32px;padding:0 20px}
@@ -183,7 +192,7 @@ input[type=color]{width:40px;height:30px;border:2px solid var(--line);background
 
 <section id="poolWrap">
   <div class="poolHead">
-    <span class="tag">Unranked</span><span class="hint">Click a tier to edit it. Double-click an item to caption it.</span>
+    <span class="tag">Unranked</span><span class="hint">Click a tier to edit it. Double-click an item to edit it. Ctrl +/- to zoom.</span>
     <button id="btnAddTier">Add tier</button>
     <div id="trash">Drop to delete</div>
   </div>
@@ -220,13 +229,23 @@ input[type=color]{width:40px;height:30px;border:2px solid var(--line);background
   </div>
 </dialog>
 
-<!-- Caption editor (prompt() is not available in the desktop app) -->
-<dialog id="capDlg">
-  <div class="dlg-head"><h2>Item caption</h2><button data-close>Close</button></div>
-  <form class="dlg-body" id="capForm" method="dialog">
-    <div class="f"><label>Caption</label><input type="text" id="capText" maxlength="40" placeholder="Leave empty for none"></div>
+<!-- Item editor: caption, image and this item's own look (overrides Customize → Items) -->
+<dialog id="itemDlg">
+  <div class="dlg-head"><h2>Edit item</h2><button data-close>Done</button></div>
+  <form class="dlg-body" id="itemForm">
+    <div class="item-sample tex" id="iPreview"></div>
+    <div class="f"><label>Caption</label><input type="text" id="iCaption" maxlength="40" placeholder="Leave empty for none"></div>
+    <div class="f"><label>Image</label><button type="button" id="iReplace">Replace image</button></div>
+    <fieldset><legend>This item's look</legend>
+      <div class="f"><label>Border color</label><input type="checkbox" id="iBorderOn"><input type="color" id="iBorder"><span class="muted">Off = use default</span></div>
+      <div class="f"><label>Background</label><input type="checkbox" id="iBgOn"><input type="color" id="iBg"></div>
+      <div class="f"><label>Caption color</label><input type="checkbox" id="iCapOn"><input type="color" id="iCap"></div>
+      <div class="f"><label>Image fit</label>
+        <select id="iFit"><option value="">Default</option><option value="contain">Fit inside</option><option value="cover">Fill (crop)</option></select>
+      </div>
+    </fieldset>
   </form>
-  <div class="dlg-foot"><button class="primary" id="capSave">Save</button><button id="capClear">Remove caption</button></div>
+  <div class="dlg-foot"><button id="iResetLook">Use default look</button><button id="iDelete" class="danger">Delete item</button></div>
 </dialog>
 
 <!-- Texture creator -->
@@ -306,11 +325,35 @@ input[type=color]{width:40px;height:30px;border:2px solid var(--line);background
       <div class="f"><label>Pixelated</label><input type="checkbox" data-k="pixelated"><span class="muted">Crisp pixels when scaling up</span></div>
     </fieldset>
 
+    <fieldset><legend>Items</legend>
+      <div class="item-sample tex" id="sItemPreview"></div>
+      <div class="f"><label>Size</label><input type="range" data-k="itemSize" min="40" max="200"><output></output></div>
+      <div class="f"><label>Spacing</label><input type="range" data-k="itemGap" min="0" max="24"><output></output></div>
+      <div class="f"><label>Border width</label><input type="range" data-k="itemBorder" min="0" max="12"><output></output></div>
+      <div class="f"><label>Border color</label><input type="color" data-k="itemBorderColor"></div>
+      <div class="f"><label>Corners</label><input type="range" data-k="itemRadius" min="0" max="40"><output></output></div>
+      <div class="f"><label>Background</label>
+        <div class="swatch tex" id="sItemSwatch"></div>
+        <input type="color" data-k="itemColor">
+        <select data-k="itemMode"><option value="solid">Solid color</option><option value="noise">Pixel noise</option><option value="custom">Custom texture</option></select>
+      </div>
+      <div class="f"><label></label><button data-create="item">Create texture</button><button data-import="item">Import image</button></div>
+      <div class="f"><label>Image fit</label>
+        <select data-k="itemFit"><option value="contain">Fit inside</option><option value="cover">Fill (crop)</option></select>
+      </div>
+      <div class="f"><label>Image padding</label><input type="range" data-k="itemPad" min="0" max="30"><output></output></div>
+      <div class="f"><label>Drop shadow</label><input type="checkbox" data-k="itemShadow"></div>
+      <div class="f"><label>Caption</label>
+        <select data-k="capPos"><option value="bottom">Below image</option><option value="top">Above image</option><option value="overlay">Bar over image</option><option value="hidden">Hidden</option></select>
+      </div>
+      <div class="f"><label>Caption size</label><input type="range" data-k="capSize" min="6" max="24"><output></output></div>
+      <div class="f"><label>Caption color</label><input type="color" data-k="capColor"></div>
+    </fieldset>
+
     <fieldset><legend>Layout</legend>
       <div class="f"><label>Title</label><input type="text" data-k="title" maxlength="60"></div>
       <div class="f"><label>Label width</label><input type="range" data-k="labelWidth" min="60" max="300"><output></output></div>
       <div class="f"><label>Row height</label><input type="range" data-k="rowHeight" min="50" max="220"><output></output></div>
-      <div class="f"><label>Item size</label><input type="range" data-k="itemSize" min="40" max="200"><output></output></div>
     </fieldset>
   </div>
   <div class="dlg-foot">
@@ -331,7 +374,10 @@ const DEFAULT_LOOK = {
   labelMode:'noise', rowMode:'noise', pageMode:'solid', noiseAmount:8,
   rowColor:'#595959', rowTexture:null, pageColor:'#1e1e1e', pageTexture:null,
   labelFit:'tile', texScale:96, pixelated:true,
-  labelWidth:110, rowHeight:110, itemSize:90, title:'TIER LIST'
+  labelWidth:110, rowHeight:110, title:'TIER LIST',
+  itemSize:90, itemGap:6, itemBorder:3, itemBorderColor:'#ffffff', itemRadius:3,
+  itemMode:'solid', itemColor:'#2b2b2b', itemTexture:null, itemFit:'contain', itemPad:6, itemShadow:true,
+  capPos:'bottom', capSize:12, capColor:'#ffffff'
 };
 function defaultState(){
   return {
@@ -391,6 +437,7 @@ function surfTex(kind){
   if(mode==='noise') return noiseTex(s[kind+'Color']);
   return null;
 }
+const SURF_NAMES = {row:'rows', page:'page', item:'item backgrounds'};
 const rowTex  = () => surfTex('row');
 const pageTex = () => surfTex('page');
 function rgba(hex, opacity){ const [r,g,b]=hexToRgb(hex); return `rgba(${r},${g},${b},${opacity/100})`; }
@@ -444,20 +491,58 @@ function applyLook(){
   root.setProperty('--shadow',cssShadow(shadowSpec(1)));
   root.setProperty('--shadow-sm',cssShadow(shadowSpec(.5)));
   root.setProperty('--text-color',s.textColor);
+  root.setProperty('--item-gap',s.itemGap+'px');
+  root.setProperty('--item-border',s.itemBorder+'px');
+  root.setProperty('--item-border-color',s.itemBorderColor);
+  root.setProperty('--item-radius',s.itemRadius+'px');
+  root.setProperty('--item-pad',s.itemPad+'px');
+  root.setProperty('--item-shadow',s.itemShadow?'0 3px 0 #0008':'none');
+  root.setProperty('--cap-size',(s.itemSize*s.capSize/100)+'px');
+  root.setProperty('--cap-color',s.capColor);
+  document.body.classList.remove('cap-bottom','cap-top','cap-overlay','cap-hidden');
+  document.body.classList.add('cap-'+s.capPos);
   document.body.classList.toggle('pixelated',s.pixelated);
   document.body.style.background = bg(s.pageColor,pageTex());
   document.body.style.backgroundSize = 'var(--tex)';
   $('#title').textContent = s.title || 'TIER LIST';
   document.title = s.title || 'Tier List Maker';
 }
+// Builds an item tile. Global look comes from CSS vars; it.look holds this item's overrides.
+function buildItem(it){
+  const s=S(), look=it.look||{}, d=document.createElement('div');
+  d.className='item tex'+((look.fit||s.itemFit)==='cover'?' fit-cover':'');
+  d.innerHTML=`<img alt=""><div class="cap"></div>`;
+  d.querySelector('img').src=it.src; d.querySelector('.cap').textContent=it.caption||'';
+  if(look.bg) d.style.background=look.bg;
+  else { d.style.background=bg(s.itemColor,surfTex('item')); d.style.backgroundSize='100% 100%'; }
+  if(look.border) d.style.borderColor=look.border;
+  if(look.cap) d.querySelector('.cap').style.color=look.cap;
+  return d;
+}
 function itemEl(id){
   const it=state.items[id]; if(!it) return null;
-  const d=document.createElement('div'); d.className='item'; d.draggable=true; d.dataset.id=id;
-  d.innerHTML=`<img alt=""><div class="cap"></div><button class="x" title="Delete">X</button>`;
-  d.querySelector('img').src=it.src; d.querySelector('.cap').textContent=it.caption||'';
-  d.querySelector('.x').onclick=e=>{e.stopPropagation(); removeItem(id);};
-  d.ondblclick=()=>openCaption(id);
+  const d=buildItem(it); d.draggable=true; d.dataset.id=id; d.title='Double-click to edit';
+  const x=document.createElement('button'); x.className='x'; x.title='Delete'; x.textContent='X';
+  x.onclick=e=>{e.stopPropagation(); removeItem(id);}; d.append(x);
+  d.ondblclick=()=>openItem(id);
   return d;
+}
+// Preview tile for Customize: the first real item, or a built-in sample.
+let sampleSrc=null;
+function sampleItem(){
+  const first=Object.values(state.items)[0]; if(first) return {...first, look:{}};
+  if(!sampleSrc){
+    const c=document.createElement('canvas'); c.width=c.height=16; const x=c.getContext('2d'), rand=rng(42);
+    for(let i=0;i<16;i++) for(let j=0;j<16;j++){ const top=j<5, f=1+(rand()-.5)*.3;
+      const [r,g,b]=top?[96,160,60]:[134,96,62]; x.fillStyle=`rgb(${clamp(r*f)},${clamp(g*f)},${clamp(b*f)})`; x.fillRect(i,j,1,1); }
+    sampleSrc=c.toDataURL();
+  }
+  return {src:sampleSrc, caption:'Sample'};
+}
+function previewInto(box, it){
+  box.replaceChildren(buildItem(it));
+  box.style.background=bg(S().rowColor,rowTex()); box.style.backgroundSize='var(--tex)';
+  requestAnimationFrame(fitLabels);
 }
 function fillZone(z, ids){ z.replaceChildren(...ids.map(itemEl).filter(Boolean)); z.style.background=bg(S().rowColor,rowTex()); z.style.backgroundSize='var(--tex)'; }
 function render(){
@@ -486,6 +571,11 @@ function fitLabels(){
     const box=sp.parentElement, avail=box.clientWidth-10, w=sp.offsetWidth;
     if(w>avail) sp.style.transform=`scale(${avail/w})`;
   });
+  // Long captions shrink to one line (the PNG export does the same).
+  document.querySelectorAll('.item .cap').forEach(c=>{
+    c.style.fontSize='';
+    if(c.scrollWidth>c.clientWidth+1) c.style.fontSize=(parseFloat(getComputedStyle(c).fontSize)*(c.clientWidth-6)/(c.scrollWidth-6))+'px';
+  });
 }
 addEventListener('resize',fitLabels);
 
@@ -503,14 +593,14 @@ function removeItem(id){ detach(id); delete state.items[id]; commit(); }
 $('#btnAddImgs').onclick=async()=>addFiles(await pickFile($('#fileImgs')));
 
 /* ---------- drag & drop ---------- */
-let dragId=null;
-const ph=document.createElement('div'); ph.className='placeholder';
+// While dragging, the item itself moves to where it will land (no placeholder box).
+let dragId=null, dragEl=null;
 document.addEventListener('dragstart',e=>{
   const it=e.target.closest?.('.item'); if(!it) return;
-  dragId=it.dataset.id; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',dragId);
+  dragId=it.dataset.id; dragEl=it; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',dragId);
   setTimeout(()=>it.classList.add('dragging'));
 });
-document.addEventListener('dragend',()=>{ dragId=null; ph.remove(); cleanupDrag(); render(); });
+document.addEventListener('dragend',()=>{ dragId=null; dragEl=null; cleanupDrag(); render(); });
 function cleanupDrag(){ document.querySelectorAll('.dragging,.fileover,.over').forEach(e=>e.classList.remove('dragging','fileover','over')); }
 function findBefore(z,x,y){
   for(const c of z.querySelectorAll('.item:not(.dragging)')){
@@ -524,11 +614,11 @@ document.addEventListener('dragover',e=>{
   e.preventDefault();
   const trash=e.target.closest?.('#trash'); $('#trash').classList.toggle('over',!!(trash&&dragId));
   const z=e.target.closest?.('.dropzone');
-  if(!z){ if(dragId) ph.remove(); document.querySelectorAll('.fileover').forEach(n=>n.classList.remove('fileover')); return; }
-  if(dragId){
+  if(!z){ document.querySelectorAll('.fileover').forEach(n=>n.classList.remove('fileover')); return; }
+  if(dragEl){
     const before=findBefore(z,e.clientX,e.clientY);
-    if(before){ if(before.previousSibling!==ph) z.insertBefore(ph,before); }
-    else if(z.lastChild!==ph) z.appendChild(ph);
+    if(before){ if(dragEl.nextSibling!==before) z.insertBefore(dragEl,before); }
+    else if(z.lastChild!==dragEl) z.appendChild(dragEl);
   } else {
     document.querySelectorAll('.fileover').forEach(n=>n!==z&&n.classList.remove('fileover'));
     z.classList.add('fileover');
@@ -538,18 +628,14 @@ document.addEventListener('drop',e=>{
   e.preventDefault();
   const z=e.target.closest?.('.dropzone'), trash=e.target.closest?.('#trash');
   if(dragId){
-    const id=dragId; dragId=null;
-    if(trash){ ph.remove(); cleanupDrag(); removeItem(id); return; }
+    const id=dragId; dragId=null; dragEl=null;
+    if(trash){ cleanupDrag(); removeItem(id); return; }
     if(z){
-      const ids=[];
-      for(const c of z.children){
-        if(c===ph) ids.push(id);
-        else if(c.classList.contains('item') && c.dataset.id!==id) ids.push(c.dataset.id);
-      }
+      const ids=[...z.children].filter(c=>c.classList.contains('item')).map(c=>c.dataset.id);
       if(!ids.includes(id)) ids.push(id);
       detach(id); const list=listOf(z.dataset.zone); list.splice(0,list.length,...ids);
     }
-    ph.remove(); cleanupDrag(); commit();
+    cleanupDrag(); commit();
   } else if(e.dataTransfer.files.length){
     cleanupDrag(); addFiles(e.dataTransfer.files, z ? z.dataset.zone : 'pool');
   }
@@ -599,13 +685,32 @@ $('#tDelete').onclick=()=>{ const t=T(); if(!confirm(`Delete tier "${t.label}"? 
 $('#btnAddTier').onclick=()=>{ const t={id:uid(),label:String.fromCharCode(65+state.tiers.length%26),color:'#888888',texture:null,items:[]};
   state.tiers.push(t); commit(); openTier(t.id); };
 
-/* caption editor */
-let capId=null;
-function openCaption(id){ capId=id; $('#capText').value=state.items[id]?.caption||''; $('#capDlg').showModal(); $('#capText').select(); }
-function saveCaption(v){ const it=state.items[capId]; if(it){ it.caption=v.trim(); commit(); } $('#capDlg').close(); }
-$('#capSave').onclick=()=>saveCaption($('#capText').value);
-$('#capClear').onclick=()=>saveCaption('');
-$('#capForm').onsubmit=e=>{ e.preventDefault(); saveCaption($('#capText').value); };
+/* item editor: changes apply live; Done closes */
+let editId=null;
+const EI = () => state.items[editId];
+// [checkbox, color input, look key, default from Customize]
+const OVERRIDES = [['#iBorderOn','#iBorder','border',()=>S().itemBorderColor],
+                   ['#iBgOn','#iBg','bg',()=>S().itemColor],
+                   ['#iCapOn','#iCap','cap',()=>S().capColor]];
+function refreshItemDlg(){
+  const it=EI(); if(!it) return; const look=it.look||{};
+  $('#iCaption').value=it.caption||'';
+  for(const [on,col,key,def] of OVERRIDES){ $(on).checked=!!look[key]; $(col).value=look[key]||def(); }
+  $('#iFit').value=look.fit||'';
+  previewInto($('#iPreview'),it);
+}
+function openItem(id){ editId=id; refreshItemDlg(); $('#itemDlg').showModal(); $('#iCaption').focus(); $('#iCaption').select(); }
+function setLook(key,val){ const it=EI(); it.look ||= {}; if(val) it.look[key]=val; else delete it.look[key]; commit(); refreshItemDlg(); }
+for(const [on,col,key] of OVERRIDES){
+  $(on).onchange=()=>setLook(key, $(on).checked ? $(col).value : null);
+  $(col).oninput=()=>setLook(key, $(col).value);   // picking a color turns the override on
+}
+$('#iFit').onchange=e=>setLook('fit',e.target.value);
+$('#iCaption').oninput=e=>{ EI().caption=e.target.value.trim(); commit(); previewInto($('#iPreview'),EI()); };
+$('#itemForm').onsubmit=e=>{ e.preventDefault(); $('#itemDlg').close(); };
+$('#iReplace').onclick=async()=>{ const [f]=await pickFile($('#fileOne')); if(!f) return; EI().src=await shrink(await readFile(f)); commit(); refreshItemDlg(); };
+$('#iResetLook').onclick=()=>{ delete EI().look; commit(); refreshItemDlg(); };
+$('#iDelete').onclick=()=>{ $('#itemDlg').close(); removeItem(editId); };
 
 /* ---------- texture creator ---------- */
 const studio = { n:16, tool:'pen', color:'#808080', undo:[], opts:null, drawing:false, last:null };
@@ -745,6 +850,8 @@ function refreshSettings(){
   p.firstChild.textContent=state.tiers.map(t=>t.label).join(' ').slice(0,16)||'S A B';
   const rs=$('#sRowSwatch'); rs.style.background=bg(S().rowColor,rowTex()); rs.style.backgroundSize='cover';
   const ps=$('#sPageSwatch'); ps.style.background=bg(S().pageColor,pageTex()); ps.style.backgroundSize='cover';
+  const is=$('#sItemSwatch'); is.style.background=bg(S().itemColor,surfTex('item')); is.style.backgroundSize='cover';
+  previewInto($('#sItemPreview'),sampleItem());
   requestAnimationFrame(fitLabels);
 }
 document.querySelectorAll('#setDlg [data-k]').forEach(el=>{
@@ -755,7 +862,7 @@ document.querySelectorAll('#setDlg [data-k]').forEach(el=>{
     // Picking "Custom texture" with nothing made yet opens the creator; cancelling puts the mode back.
     const surf=k.replace(/Mode$/,'');
     if(k!==surf && el.value==='custom' && !S()[surf+'Texture']){
-      openStudio({title:`Texture: ${surf==='row'?'rows':'page'}`, color:S()[surf+'Color'],
+      openStudio({title:`Texture: ${SURF_NAMES[surf]}`, color:S()[surf+'Color'],
         onApply:src=>{ S()[surf+'Texture']=src; commit(); refreshSettings(); },
         onCancel:()=>{ S()[k]=prev; commit(); refreshSettings(); }});
     }
@@ -764,7 +871,7 @@ document.querySelectorAll('#setDlg [data-k]').forEach(el=>{
 });
 document.querySelectorAll('#setDlg [data-create]').forEach(b=>b.onclick=()=>{
   const surf=b.dataset.create;
-  openStudio({title:`Texture: ${surf==='row'?'rows':'page'}`, src:S()[surf+'Texture'], color:S()[surf+'Color'],
+  openStudio({title:`Texture: ${SURF_NAMES[surf]}`, src:S()[surf+'Texture'], color:S()[surf+'Color'],
     onApply:src=>{ S()[surf+'Texture']=src; S()[surf+'Mode']='custom'; commit(); refreshSettings(); }});
 });
 document.querySelectorAll('#setDlg [data-import]').forEach(b=>b.onclick=async()=>{
@@ -809,7 +916,9 @@ async function fillTex(ctx,x,y,w,h,color,src,cover=false){
   ctx.fillStyle=color; ctx.fillRect(x,y,w,h); if(!src) return;
   const img=await loadImg(src);
   ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
-  if(cover){
+  if(cover==='stretch'){
+    ctx.drawImage(img,x,y,w,h);
+  } else if(cover){
     const k=Math.max(w/img.width,h/img.height), iw=img.width*k, ih=img.height*k;
     ctx.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);
   } else {
@@ -830,11 +939,36 @@ function outlinedText(ctx,text,cx,cy,size,font,stroke,color,shadow,maxW){
   ctx.fillStyle=color; ctx.fillText(text,cx,cy);
   ctx.restore();
 }
+// Draws one item tile the same way the page shows it.
+async function drawItem(ctx,item,x,y,n){
+  const s=S(), look=item.look||{}, b=s.itemBorder, r=Math.min(s.itemRadius,n/2);
+  if(s.itemShadow){ ctx.fillStyle='rgba(0,0,0,.53)'; rrect(ctx,x,y+3,n,n,r); ctx.fill(); }
+  ctx.save(); rrect(ctx,x,y,n,n,r); ctx.clip();
+  if(look.bg){ ctx.fillStyle=look.bg; ctx.fillRect(x,y,n,n); }
+  else await fillTex(ctx,x,y,n,n,s.itemColor,surfTex('item'),'stretch');
+  const cs=n*s.capSize/100, lineH=cs*1.05, hasCap=!!item.caption && s.capPos!=='hidden';
+  const capH=hasCap && (s.capPos==='bottom'||s.capPos==='top') ? lineH+5 : 0;
+  const inset=b+s.itemPad, iw=n-2*inset, ih=n-2*inset-capH, ix=x+inset, iy=y+inset+(s.capPos==='top'?capH:0);
+  if(iw>0 && ih>0){
+    const img=await loadImg(item.src), cover=(look.fit||s.itemFit)==='cover';
+    const k=cover?Math.max(iw/img.width,ih/img.height):Math.min(iw/img.width,ih/img.height), ow=img.width*k, oh=img.height*k;
+    ctx.save(); ctx.beginPath(); ctx.rect(ix,iy,iw,ih); ctx.clip(); ctx.drawImage(img,ix+(iw-ow)/2,iy+(ih-oh)/2,ow,oh); ctx.restore();
+  }
+  if(hasCap){
+    let cy;
+    if(s.capPos==='overlay'){ const bh=lineH+7; ctx.fillStyle='rgba(0,0,0,.67)'; ctx.fillRect(x+b,y+n-b-bh,n-2*b,bh); cy=y+n-b-bh/2; }
+    else if(s.capPos==='top') cy=y+b+5+lineH/2;
+    else cy=y+n-b-5-lineH/2;
+    outlinedText(ctx,item.caption.toUpperCase(),x+n/2,cy+1,cs,s.font,s.outlineOn?3:0,look.cap||s.capColor,shadowSpec(.5),n-2*b-6);
+  }
+  ctx.restore();
+  if(b>0){ ctx.lineWidth=b; ctx.strokeStyle=look.border||s.itemBorderColor; rrect(ctx,x+b/2,y+b/2,n-b,n-b,Math.max(0,r-b/2)); ctx.stroke(); }
+}
 $('#btnPng').onclick=async()=>{
   await document.fonts.ready;
-  const s=S(), M=20, gap=6, pad=6, lw=s.labelWidth, it=s.itemSize, W=Math.max(900,Math.min(1500,$('#board').clientWidth-36));
-  const areaW=W-lw-10, per=Math.max(1,Math.floor((areaW-pad*2+gap)/(it+gap)));
-  const heights=state.tiers.map(t=>Math.max(s.rowHeight,Math.ceil(Math.max(1,t.items.length)/per)*(it+gap)-gap+pad*2));
+  const s=S(), M=20, gap=6, ig=s.itemGap, lw=s.labelWidth, it=s.itemSize, W=Math.max(900,Math.min(1500,$('#board').clientWidth-36));
+  const areaW=W-lw-10, per=Math.max(1,Math.floor((areaW-ig)/(it+ig)));
+  const heights=state.tiers.map(t=>Math.max(s.rowHeight,Math.ceil(Math.max(1,t.items.length)/per)*(it+ig)+ig));
   const titleH=60, H=M*2+titleH+heights.reduce((a,b)=>a+b,0)+gap*(heights.length-1);
   const c=document.createElement('canvas'); c.width=W+M*2; c.height=H;
   const ctx=c.getContext('2d'); ctx.imageSmoothingEnabled=!s.pixelated;
@@ -849,14 +983,7 @@ $('#btnPng').onclick=async()=>{
     const ax=M+lw+10; await fillTex(ctx,ax,y,areaW,h,s.rowColor,rowTex());
     for(const [k,id] of t.items.entries()){
       const item=state.items[id]; if(!item) continue;
-      const ix=ax+pad+(k%per)*(it+gap), iy=y+pad+Math.floor(k/per)*(it+gap);
-      ctx.fillStyle='#2b2b2b'; rrect(ctx,ix,iy,it,it,6); ctx.fill();
-      const img=await loadImg(item.src), capH=item.caption?it*.2:0, inset=9;
-      const bw=it-inset*2, bh=it-inset*2-capH, k2=Math.min(bw/img.width,bh/img.height);
-      const ow=img.width*k2, oh=img.height*k2;
-      ctx.drawImage(img,ix+inset+(bw-ow)/2,iy+inset+(bh-oh)/2,ow,oh);
-      if(item.caption) outlinedText(ctx,item.caption.toUpperCase(),ix+it/2,iy+it-inset-capH/2+2,it*.12,s.font,s.outlineOn?3:0,'#fff',shadowSpec(.5),it-8);
-      ctx.lineWidth=3; ctx.strokeStyle='#fff'; rrect(ctx,ix+1.5,iy+1.5,it-3,it-3,6); ctx.stroke();
+      await drawItem(ctx,item,ax+ig+(k%per)*(it+ig),y+ig+Math.floor(k/per)*(it+ig),it);
     }
     y+=h+gap;
   }

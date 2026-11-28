@@ -5,6 +5,18 @@ const { autoUpdater } = require('electron-updater');
 
 let win;
 
+// Zoom level is remembered between launches in <userData>/zoom.json.
+const ZOOM_STEP = 0.5, ZOOM_MIN = -3.5, ZOOM_MAX = 4;
+const zoomFile = () => path.join(app.getPath('userData'), 'zoom.json');
+function loadZoom() {
+  try { return Number(JSON.parse(fs.readFileSync(zoomFile(), 'utf8')).level) || 0; } catch { return 0; }
+}
+function setZoom(level) {
+  level = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, level));
+  win.webContents.setZoomLevel(level);
+  try { fs.writeFileSync(zoomFile(), JSON.stringify({ level })); } catch {}
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1400,
@@ -19,6 +31,18 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'app', 'tierlist.html'));
+
+  // Ctrl + / Ctrl - / Ctrl 0 and Ctrl + mouse wheel zoom (the app has no menu, so wire them here).
+  const wc = win.webContents;
+  wc.on('did-finish-load', () => wc.setZoomLevel(loadZoom()));
+  wc.on('before-input-event', (e, input) => {
+    if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return;
+    const k = input.key;
+    if (k === '=' || k === '+') { setZoom(wc.getZoomLevel() + ZOOM_STEP); e.preventDefault(); }
+    else if (k === '-' || k === '_') { setZoom(wc.getZoomLevel() - ZOOM_STEP); e.preventDefault(); }
+    else if (k === '0') { setZoom(0); e.preventDefault(); }
+  });
+  wc.on('zoom-changed', (_e, dir) => setZoom(wc.getZoomLevel() + (dir === 'in' ? ZOOM_STEP : -ZOOM_STEP)));
 
   // Keep the page's own <title> from replacing the version in the title bar.
   win.on('page-title-updated', (e) => e.preventDefault());
