@@ -104,6 +104,7 @@ button.danger:hover{background:#5a2222;color:#fff}
 }
 .item .x:hover{background:#b02a2a}
 .item:hover .x{display:block}
+body.is-dragging .item .x{display:none}
 .item.dragging{opacity:.5}
 
 /* ---- unranked tray ---- */
@@ -343,6 +344,13 @@ input[type=color]{width:40px;height:30px;border:2px solid var(--line);background
       </div>
       <div class="f"><label>Image padding</label><input type="range" data-k="itemPad" min="0" max="30"><output></output></div>
       <div class="f"><label>Drop shadow</label><input type="checkbox" data-k="itemShadow"></div>
+      <div class="sub" id="itemShadowOpts">
+        <div class="f"><label>Offset X</label><input type="range" data-k="itemShadowX" min="-20" max="20"><output></output></div>
+        <div class="f"><label>Offset Y</label><input type="range" data-k="itemShadowY" min="-20" max="20"><output></output></div>
+        <div class="f"><label>Blur</label><input type="range" data-k="itemShadowBlur" min="0" max="30"><output></output></div>
+        <div class="f"><label>Opacity</label><input type="range" data-k="itemShadowOpacity" min="0" max="100" step="5"><output></output></div>
+        <div class="f"><label>Color</label><input type="color" data-k="itemShadowColor"></div>
+      </div>
       <div class="f"><label>Caption</label>
         <select data-k="capPos"><option value="bottom">Below image</option><option value="top">Above image</option><option value="overlay">Bar over image</option><option value="hidden">Hidden</option></select>
       </div>
@@ -377,6 +385,7 @@ const DEFAULT_LOOK = {
   labelWidth:110, rowHeight:110, title:'TIER LIST',
   itemSize:90, itemGap:6, itemBorder:3, itemBorderColor:'#ffffff', itemRadius:3,
   itemMode:'solid', itemColor:'#2b2b2b', itemTexture:null, itemFit:'contain', itemPad:6, itemShadow:true,
+  itemShadowX:0, itemShadowY:3, itemShadowBlur:0, itemShadowOpacity:55, itemShadowColor:'#000000',
   capPos:'bottom', capSize:12, capColor:'#ffffff'
 };
 function defaultState(){
@@ -446,6 +455,10 @@ function shadowSpec(k=1){
   const s=S(); if(!s.shadow) return null;
   return {x:s.shadowX*k, y:s.shadowY*k, blur:s.shadowBlur*k, color:rgba(s.shadowColor,s.shadowOpacity)};
 }
+function itemShadowSpec(){
+  const s=S(); if(!s.itemShadow) return null;
+  return {x:s.itemShadowX, y:s.itemShadowY, blur:s.itemShadowBlur, color:rgba(s.itemShadowColor,s.itemShadowOpacity)};
+}
 const cssShadow = sp => sp ? `${sp.x}px ${sp.y}px ${sp.blur}px ${sp.color}` : 'none';
 const bg = (color, src) => `${color}${src?` url("${src}")`:''}`;
 
@@ -496,7 +509,7 @@ function applyLook(){
   root.setProperty('--item-border-color',s.itemBorderColor);
   root.setProperty('--item-radius',s.itemRadius+'px');
   root.setProperty('--item-pad',s.itemPad+'px');
-  root.setProperty('--item-shadow',s.itemShadow?'0 3px 0 #0008':'none');
+  root.setProperty('--item-shadow',cssShadow(itemShadowSpec()));
   root.setProperty('--cap-size',(s.itemSize*s.capSize/100)+'px');
   root.setProperty('--cap-color',s.capColor);
   document.body.classList.remove('cap-bottom','cap-top','cap-overlay','cap-hidden');
@@ -597,11 +610,13 @@ $('#btnAddImgs').onclick=async()=>addFiles(await pickFile($('#fileImgs')));
 let dragId=null, dragEl=null;
 document.addEventListener('dragstart',e=>{
   const it=e.target.closest?.('.item'); if(!it) return;
+  // Hide delete buttons now, before the browser snapshots the drag image.
+  document.body.classList.add('is-dragging');
   dragId=it.dataset.id; dragEl=it; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',dragId);
   setTimeout(()=>it.classList.add('dragging'));
 });
 document.addEventListener('dragend',()=>{ dragId=null; dragEl=null; cleanupDrag(); render(); });
-function cleanupDrag(){ document.querySelectorAll('.dragging,.fileover,.over').forEach(e=>e.classList.remove('dragging','fileover','over')); }
+function cleanupDrag(){ document.body.classList.remove('is-dragging'); document.querySelectorAll('.dragging,.fileover,.over').forEach(e=>e.classList.remove('dragging','fileover','over')); }
 function findBefore(z,x,y){
   for(const c of z.querySelectorAll('.item:not(.dragging)')){
     const r=c.getBoundingClientRect();
@@ -845,6 +860,7 @@ function refreshSettings(){
   fillFontSelect();
   $('#outlineOpts').hidden=!S().outlineOn;
   $('#shadowOpts').hidden=!S().shadow;
+  $('#itemShadowOpts').hidden=!S().itemShadow;
   const p=$('#sPreview'), t=state.tiers[0];
   p.style.background=t?bg(t.color,tierTex(t)):'#444'; p.style.backgroundSize='var(--tex)';
   p.firstChild.textContent=state.tiers.map(t=>t.label).join(' ').slice(0,16)||'S A B';
@@ -942,7 +958,9 @@ function outlinedText(ctx,text,cx,cy,size,font,stroke,color,shadow,maxW){
 // Draws one item tile the same way the page shows it.
 async function drawItem(ctx,item,x,y,n){
   const s=S(), look=item.look||{}, b=s.itemBorder, r=Math.min(s.itemRadius,n/2);
-  if(s.itemShadow){ ctx.fillStyle='rgba(0,0,0,.53)'; rrect(ctx,x,y+3,n,n,r); ctx.fill(); }
+  const sh=itemShadowSpec();
+  if(sh){ ctx.save(); ctx.shadowColor=sh.color; ctx.shadowOffsetX=sh.x; ctx.shadowOffsetY=sh.y; ctx.shadowBlur=sh.blur;
+    ctx.fillStyle=s.itemColor; rrect(ctx,x,y,n,n,r); ctx.fill(); ctx.restore(); }
   ctx.save(); rrect(ctx,x,y,n,n,r); ctx.clip();
   if(look.bg){ ctx.fillStyle=look.bg; ctx.fillRect(x,y,n,n); }
   else await fillTex(ctx,x,y,n,n,s.itemColor,surfTex('item'),'stretch');
